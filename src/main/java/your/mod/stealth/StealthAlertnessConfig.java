@@ -2,11 +2,12 @@ package your.mod.stealth;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 
 import init.paths.ModInfo;
 import init.paths.PATHS;
 import snake2d.util.file.Json;
+
+import your.mod.ModFolders;
 
 /**
  * Opt-in switch for the STEALTH / ALERTNESS boostables and the crime-detection contest that reads
@@ -67,7 +68,7 @@ public final class StealthAlertnessConfig {
     }
 
     private static boolean checkMod(ModInfo m) {
-        Path p = Paths.get(m.absolutePath, "V" + m.majorVersion, CONFIG_FILE);
+        Path p = ModFolders.versionFile(m, CONFIG_FILE);
         if (!Files.exists(p))
             return false;
         try {

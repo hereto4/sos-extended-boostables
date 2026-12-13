@@ -2,7 +2,6 @@ package your.mod.racegroup;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -24,6 +23,8 @@ import settlement.stats.POP;
 import snake2d.util.file.Json;
 import snake2d.util.sprite.SPRITE;
 import util.data.DOUBLE_O;
+
+import your.mod.ModFolders;
 
 /**
  * Race groups: named sets of races that act as a single pseudo-race in the {@code POPULATION_*}
@@ -139,7 +140,7 @@ public final class RaceGroups {
         Map<String, Def> defs = new LinkedHashMap<>();
         try {
             for (ModInfo m : PATHS.currentMods()) {
-                Path p = Paths.get(m.absolutePath, "V" + m.majorVersion, CONFIG_FILE);
+                Path p = ModFolders.versionFile(m, CONFIG_FILE);
                 if (!Files.exists(p))
                     continue;
                 Json j;

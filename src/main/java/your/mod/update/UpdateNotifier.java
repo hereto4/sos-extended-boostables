@@ -2,7 +2,6 @@ package your.mod.update;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -28,6 +27,8 @@ import view.interrupter.InterManager;
 import view.interrupter.Interrupter;
 import view.keyboard.KEYS;
 import view.main.VIEW;
+
+import your.mod.ModFolders;
 
 /**
  * Generic "mod updated" event-window service. On the first game a player enters after any loaded mod's
@@ -118,7 +119,7 @@ public final class UpdateNotifier {
 
     /** Evaluates one mod's UpdateNotice.txt; returns a {@link Notice} to show, or null (with logging). */
     private static Notice evaluate(ModInfo m) {
-        Path p = Paths.get(m.absolutePath, "V" + m.majorVersion, CONFIG_FILE);
+        Path p = ModFolders.versionFile(m, CONFIG_FILE);
         if (!Files.exists(p)) return null; // this mod didn't opt in
 
         Config cfg = readConfig(p, m.name);
@@ -298,7 +299,7 @@ final class UpdateNoticeWindow extends Interrupter {
     }
 
     UpdateNoticeWindow(List<UpdateNotifier.Notice> notices) {
-        super(true, true); // persistent + pinned — survive load-time interrupter churn; stay until closed
+        super("GENERIC_POPUP", true, true); // vanilla generic-popup sound; persistent + pinned — survive load-time interrupter churn; stay until closed
         frame.setBig();
 
         // Tall, but never taller than the screen: clamp the preferred height to the available height.
