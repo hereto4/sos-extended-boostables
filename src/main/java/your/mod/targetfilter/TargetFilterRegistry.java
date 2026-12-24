@@ -1,10 +1,12 @@
 package your.mod.targetfilter;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -58,7 +60,11 @@ final class TargetFilterRegistry {
 
     /** What a single tech wants to target. At least one of the two is non-null. */
     static final class Spec {
-        String raceName;   // nullable — raw race key, e.g. "CRETONIAN"
+        /**
+         * Nullable; never empty when set. Raw race keys, e.g. {@code [CRETONIAN, HUMAN]}, in file
+         * order with duplicates dropped. A subject matches when its race is <em>any</em> of them.
+         */
+        List<String> raceNames;
         String classToken; // nullable — uppercased, one of KNOWN_CLASSES
     }
 
@@ -93,6 +99,8 @@ final class TargetFilterRegistry {
             Json techs = fileJson.json("TECHS");
             for (String nodeName : techs.keys()) {
                 Json node = techs.json(nodeName);
+                // Before the TARGET_* check: a malformed list can swallow TARGET_RACE itself.
+                warnMalformedKeys(path, nodeName, node);
                 boolean hasRace = node.has(KEY_RACE);
                 boolean hasClass = node.has(KEY_CLASS);
                 if (!hasRace && !hasClass) continue;
@@ -100,16 +108,8 @@ final class TargetFilterRegistry {
                 Spec spec = new Spec();
 
                 if (hasRace) {
-                    String raw = node.value(KEY_RACE);
-                    String race = raw == null ? "" : raw.trim();
-                    if (race.isEmpty()) {
-                        announce("  ! " + path + " tech=" + nodeName + ": empty TARGET_RACE (ignored)");
-                    } else if (!knownRaces.contains(race)) {
-                        announce("  ! " + path + " tech=" + nodeName + ": TARGET_RACE='" + race
-                                + "' not a known race (ignored)");
-                    } else {
-                        spec.raceName = race;
-                    }
+                    List<String> races = readRaces(node, path, nodeName);
+                    if (!races.isEmpty()) spec.raceNames = races;
                 }
 
                 if (hasClass) {
@@ -125,14 +125,14 @@ final class TargetFilterRegistry {
                     }
                 }
 
-                if (spec.raceName == null && spec.classToken == null) continue; // all constraints invalid
+                if (spec.raceNames == null && spec.classToken == null) continue; // all constraints invalid
 
                 String techKey = fileKey + "_" + nodeName;
                 flags.put(techKey, spec);
-                if (spec.raceName != null) raceFlags++;
+                if (spec.raceNames != null) raceFlags++;
                 if (spec.classToken != null) classFlags++;
                 announce("  + flagged tech=" + techKey
-                        + (spec.raceName != null ? " TARGET_RACE=" + spec.raceName : "")
+                        + (spec.raceNames != null ? " TARGET_RACE=" + spec.raceNames : "")
                         + (spec.classToken != null ? " TARGET_CLASS=" + spec.classToken : ""));
             }
         }
@@ -146,6 +146,67 @@ final class TargetFilterRegistry {
             // actually flagged a tech, to leave other mods' warnings intact when
             // neither key is in use.
             ParseWarningSuppressor.suppressUnknownKeyWarnings();
+        }
+    }
+
+    /**
+     * Reads {@code TARGET_RACE} in either form: a single value ({@code TARGET_RACE: CRETONIAN,}) or a
+     * bracketed list ({@code TARGET_RACE: [CRETONIAN, HUMAN,],}). Returns the known races in file
+     * order, duplicates dropped; unknown and empty entries are reported and skipped, so a list
+     * naming a race whose mod isn't installed still filters on the races that are. Empty result =
+     * no usable race constraint.
+     *
+     * <p>The unbracketed {@code TARGET_RACE: A, B,} can't be supported: the engine's parser ends a
+     * bare value at the first comma, so this only ever sees {@code A}. {@link #warnMalformedKeys}
+     * reports what happened to the rest.
+     */
+    private static List<String> readRaces(Json node, Path path, String nodeName) {
+        String[] raw = node.arrayIs(KEY_RACE)
+                ? node.values(KEY_RACE)
+                : new String[] { node.value(KEY_RACE) };
+
+        Set<String> races = new LinkedHashSet<>();
+        for (String r : raw) {
+            String race = r == null ? "" : r.trim();
+            if (race.isEmpty()) continue;
+            if (!knownRaces.contains(race)) {
+                announce("  ! " + path + " tech=" + nodeName + ": TARGET_RACE entry '" + race
+                        + "' not a known race (ignored)");
+            } else {
+                races.add(race);
+            }
+        }
+        if (races.isEmpty())
+            announce("  ! " + path + " tech=" + nodeName + ": TARGET_RACE names no known race (ignored)");
+        return new ArrayList<>(races);
+    }
+
+    /**
+     * Reports keys that can only come from a list written without brackets. The engine's parser
+     * ends a bare value at the first comma, then reads the leftovers <em>and the next line</em> as
+     * one key, up to the next ':'. So
+     * <pre>
+     *     TARGET_RACE: CRETONIAN, HUMAN,
+     *     BOOST: { ... },
+     * </pre>
+     * yields {@code TARGET_RACE = CRETONIAN} plus a key {@code "HUMAN,\n BOOST"}, and the tech
+     * silently loses its BOOST block. The engine's own "unknown key" warning would normally flag it,
+     * but {@link ParseWarningSuppressor} turns those warnings off, so this check replaces it. A
+     * real key never contains a comma or a line break, so this never fires on a valid file.
+     */
+    private static void warnMalformedKeys(Path path, String nodeName, Json node) {
+        for (String key : node.keys()) {
+            if (key.indexOf(',') < 0 && key.indexOf('\n') < 0 && key.indexOf('\r') < 0) continue;
+            String[] lines = key.split("[\\r\\n]+");
+            String swallowed = lines[lines.length - 1].trim();
+            String m = "[sos-extended-boostables] [target-filter] ERROR: " + path + " tech=" + nodeName
+                    + ": malformed key '" + key.replaceAll("\\s+", " ").trim() + "'. A value list was"
+                    + " written without brackets (e.g. 'TARGET_RACE: A, B,'), so the key on the next line"
+                    + (swallowed.isEmpty() ? "" : " ('" + swallowed + "')")
+                    + " was swallowed and its value is lost. Write lists in brackets:"
+                    + " 'TARGET_RACE: [A, B,],'.";
+            System.out.println(m);
+            System.err.println(m);
         }
     }
 

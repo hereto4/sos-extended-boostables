@@ -107,24 +107,27 @@
         <mod.author>Glorfy</mod.author>
         <mod.info>Load this mod BEFORE (i.e. a smaller number than) any mod that requires this mod!</mod.info>
         <!--
-            The game version shown on the mod card. Deliberately SEPARATE from game.version.minor
-            below, which selects the jar Maven compiles against: the m2 "71.40" artifacts are
-            byte-identical to the installed v71.44 game, and bumping game.version.minor to 44 would
-            need a "mvn validate" to populate 71.44/ in m2 (it currently holds only .lastUpdated
-            failure markers). Edit this, never the rendered _Info.txt — the build regenerates it.
+            The game version shown on the mod card. Kept separate from game.version.minor below,
+            which selects the jar Maven compiles against, so the two can be bumped independently.
+            Edit this, never the rendered _Info.txt — the build regenerates it.
+            2026-12-24: both set to 71.96, the installed game (from javap on game.VERSION).
          -->
-        <mod.game.version.minor>44</mod.game.version.minor>
+        <mod.game.version.minor>96</mod.game.version.minor>
         <!--
             This is the game version you are currently using. When the game updates:
-            * Download the new game version if you don't have it
-            * Check the version of the game by launching it
-            * Run a "mvn clean" for removing up the old version
+            * Check the installed version: javap -constants -cp SongsOfSyx.jar game.VERSION
+            * NEVER run "mvn clean". The clean plugin resolves to the project root and deletes it.
+              If a rebuild is needed, delete target/classes by hand.
             * Change the version here
-            * Run a "mvn validate" to install the new version in the local maven repository
+            * Run a "mvn validate" to install the new version in the local maven repository.
+              It copies whatever game is INSTALLED under this label, so verify the m2 jar is
+              byte-identical to SongsOfSyx.jar afterwards.
             * Maven is then able to find and resolve the new Songs of Syx code
+            Note: the install-game-sources-jar step copies info/SongsOfSyx-sources.jar, which can
+            lag the game (at 71.96 it is still a v71.79 source jar). It only feeds IDE source views.
          -->
         <game.version.major>71</game.version.major>
-        <game.version.minor>40</game.version.minor>
+        <game.version.minor>96</game.version.minor>
 
         <!-- Build settings -->
         <game.version.directory>V${game.version.major}</game.version.directory>

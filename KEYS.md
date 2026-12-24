@@ -602,8 +602,26 @@ generalized — `TARGET_RACE` behaves exactly as before, and `TARGET_CLASS` is t
 
 | Key | Accepted values | Restricts the tech's boosts to… |
 |---|---|---|
-| `TARGET_RACE` | any race key present under `assets/init/race/` (e.g. `CRETONIAN`) — discovered dynamically, so race mods work | subjects of that **race** |
+| `TARGET_RACE` | one race key present under `assets/init/race/` (e.g. `CRETONIAN`), or a bracketed list of them (e.g. `[CRETONIAN, HUMAN,]`). Discovered dynamically, so race mods work | subjects of that **race**, or of **any** race in the list |
 | `TARGET_CLASS` | `CITIZEN`, `NOBLE`, `SLAVE`, `OTHER`, `EXSLAVE` | subjects of that **population class** |
+
+**Several races need brackets and a trailing comma:**
+
+```
+TARGET_RACE: CRETONIAN,              // one race: brackets optional
+TARGET_RACE: [CRETONIAN, HUMAN,],    // several races: subjects of either race
+```
+
+- **Without brackets, a list breaks the tech.** `TARGET_RACE: CRETONIAN, HUMAN,` doesn't work. The
+  game's parser stops at the first comma, then reads `HUMAN,` and the next line as one junk key, so
+  whatever key follows (usually `BOOST`) is lost and the tech has no effects. Extended Boostables
+  prints an `ERROR … malformed key` line to the log when it spots this.
+- **The last item needs a trailing comma too.** `[CRETONIAN, HUMAN]` is a load error, the same as for
+  every other list in the game's files.
+- **A race that isn't installed is skipped**, and the tech still filters on the races that are. So
+  `[CRETONIAN, SOME_MOD_RACE,]` acts like `CRETONIAN` alone when that mod is missing. If no race in
+  the list is installed, the race filter is dropped and the tech applies to every race, the same as
+  an unknown single race always has.
 
 **`EXSLAVE` is synthetic.** The engine has no ex-slave class; a freed slave becomes a `CITIZEN`-class
 subject tagged with the arrival cause `EMANCIPATED` ("Subjects that are freed slaves"). `TARGET_CLASS:
@@ -611,7 +629,8 @@ EXSLAVE` matches exactly those subjects (arrival cause `EMANCIPATED`), regardles
 this is **freed slaves**, not `PAROLE` (which the engine documents as pardoned *prisoners*).
 
 **Both may be combined on one tech** — the subject must match **all** constraints (logical AND). E.g.
-`TARGET_RACE: CRETONIAN` + `TARGET_CLASS: SLAVE` affects only Cretonian slaves.
+`TARGET_RACE: CRETONIAN` + `TARGET_CLASS: SLAVE` affects only Cretonian slaves, and
+`TARGET_RACE: [CRETONIAN, HUMAN,]` + `TARGET_CLASS: SLAVE` affects Cretonian and Human slaves.
 
 ```
 TECHS: {

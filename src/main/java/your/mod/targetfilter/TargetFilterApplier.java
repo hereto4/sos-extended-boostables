@@ -245,14 +245,22 @@ final class TargetFilterApplier {
 
     /** Resolve a scan {@link TargetFilterRegistry.Spec} into a live {@link SubjectFilter}; null if unsatisfiable. */
     private static SubjectFilter resolve(TargetFilterRegistry.Spec spec, Map<String, Race> raceByName, String techKey) {
-        Race race = null;
-        if (spec.raceName != null) {
-            race = raceByName.get(spec.raceName);
-            if (race == null) {
-                TargetFilterRegistry.announce("  ! Race not in RACES.all(): " + spec.raceName
-                        + " for tech " + techKey + " (ignored)");
-                return null;
+        Race[] races = null;
+        if (spec.raceNames != null) {
+            // Same rule as the file scan: a race that didn't load is dropped, the rest still filter.
+            // Only when none resolve is the whole filter abandoned.
+            List<Race> found = new ArrayList<>(spec.raceNames.size());
+            for (String name : spec.raceNames) {
+                Race r = raceByName.get(name);
+                if (r == null) {
+                    TargetFilterRegistry.announce("  ! Race not in RACES.all(): " + name
+                            + " for tech " + techKey + " (ignored)");
+                } else {
+                    found.add(r);
+                }
             }
+            if (found.isEmpty()) return null;
+            races = found.toArray(new Race[0]);
         }
 
         HCLASS hclass = null;
@@ -270,7 +278,7 @@ final class TargetFilterApplier {
             }
         }
 
-        return new SubjectFilter(race, hclass, exslave);
+        return new SubjectFilter(races, hclass, exslave);
     }
 
     private static HCLASS classFor(String token) {
@@ -285,7 +293,7 @@ final class TargetFilterApplier {
 
     private static String describe(TargetFilterRegistry.Spec spec) {
         StringBuilder sb = new StringBuilder();
-        if (spec.raceName != null) sb.append("race=").append(spec.raceName);
+        if (spec.raceNames != null) sb.append("race=").append(String.join("|", spec.raceNames));
         if (spec.classToken != null) {
             if (sb.length() > 0) sb.append(' ');
             sb.append("class=").append(spec.classToken);

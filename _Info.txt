@@ -1,6 +1,6 @@
-VERSION: "1.6.2",
+VERSION: "1.6.3",
 GAME_VERSION_MAJOR: 71,
-GAME_VERSION_MINOR: 44,
+GAME_VERSION_MINOR: 96,
 NAME: "Extended Boostables",
 DESC: "Adds new boost effects and systems for other mods to call on.",
 AUTHOR: "Glorfy",
